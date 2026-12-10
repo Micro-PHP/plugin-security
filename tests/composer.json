@@ -1,0 +1,31 @@
+{
+    "name": "micro/security-test-application",
+    "type": "project",
+    "description": "Micro 1.7 application for testing the Security facade",
+    "license": "MIT",
+    "repositories": [
+        {
+            "type": "path",
+            "url": "..",
+            "options": {
+                "versions": {
+                    "micro/plugin-security": "1.7.x-dev"
+                }
+            }
+        }
+    ],
+    "require": {
+        "micro/plugin-security": "1.7.x-dev",
+        "micro/kernel": "1.7.0",
+        "micro/kernel-boot-configuration": "^1.6",
+        "micro/kernel-boot-dependency": "^1.6",
+        "firebase/php-jwt": "^7.0"
+    },
+    "require-dev": {
+        "ext-openssl": "*",
+        "phpunit/phpunit": "^11.5"
+    },
+    "scripts": {
+        "test": "@php -d error_reporting=-1 vendor/bin/phpunit --no-configuration --do-not-cache-result --display-all-issues --fail-on-deprecation --fail-on-phpunit-deprecation --fail-on-warning SecurityPluginTest.php"
+    }
+}
