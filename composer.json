@@ -3,7 +3,6 @@
     "description": "Micro Framework: Security component",
     "type": "library",
     "license": "MIT",
-    "version": "1.0",
     "autoload": {
         "psr-4": {
             "Micro\\Plugin\\Security\\": "src/"
@@ -16,6 +15,6 @@
         }
     ],
     "require": {
-        "firebase/php-jwt": "^6"
+        "firebase/php-jwt": "^6 || ^7"
     }
 }

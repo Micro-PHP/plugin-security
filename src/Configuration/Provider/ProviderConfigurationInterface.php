@@ -5,6 +5,7 @@ namespace Micro\Plugin\Security\Configuration\Provider;
 interface ProviderConfigurationInterface
 {
     const ALGO_DEFAULT = 'HS256';
+    /** @deprecated Configure an explicit provider secret. */
     const SECRET_DEFAULT = 'default_secret_phrase';
 
     /**
