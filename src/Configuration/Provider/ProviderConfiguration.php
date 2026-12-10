@@ -26,7 +26,7 @@ class ProviderConfiguration extends PluginRoutingKeyConfiguration implements Pro
      */
     public function getSecretKey(): string
     {
-        return $this->getKey($this->get(self::CFG_PROVIDER_SECRET_KEY, '', false));
+        return $this->getKey($this->get(self::CFG_PROVIDER_SECRET_KEY, nullable: false));
     }
 
     /**
@@ -34,12 +34,16 @@ class ProviderConfiguration extends PluginRoutingKeyConfiguration implements Pro
      */
     public function getPublicKey(): string
     {
-        $result = $this->get(self::CFG_PROVIDER_PUB_KEY);
-        if (($result === null || $result === '') && $this->getEncryptionAlgorithm() === self::ALGO_DEFAULT) {
+        if ($this->getEncryptionAlgorithm() !== self::ALGO_DEFAULT) {
+            return $this->getKey($this->get(self::CFG_PROVIDER_PUB_KEY, nullable: false));
+        }
+
+        $key = $this->get(self::CFG_PROVIDER_PUB_KEY);
+        if ($key === null || $key === '') {
             return $this->getSecretKey();
         }
 
-        return $this->getKey($result ?? '');
+        return $this->getKey($key);
     }
 
     /**

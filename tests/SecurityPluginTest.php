@@ -14,6 +14,7 @@ use Micro\Framework\Kernel\Configuration\Exception\InvalidConfigurationException
 use Micro\Framework\Kernel\Kernel;
 use Micro\Plugin\Security\Facade\SecurityFacadeInterface;
 use Micro\Plugin\Security\SecurityBootstrap;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class SecurityPluginTest extends TestCase
@@ -25,6 +26,7 @@ final class SecurityPluginTest extends TestCase
         $facade = $this->facade([
             'SECURITY_TOKEN_PROVIDER_DEFAULT_SECRET' => $default,
             'SECURITY_TOKEN_PROVIDER_PARTNER_SECRET' => $partner,
+            'SECURITY_TOKEN_PROVIDER_PARTNER_PUBLIC' => '',
         ]);
 
         foreach ([[$default, null], [$partner, 'partner']] as [$key, $name]) {
@@ -58,6 +60,17 @@ final class SecurityPluginTest extends TestCase
         self::assertSame('realm-user', $facade->decodeToken($jwt, 'realm')->getParameter('sub', null));
     }
 
+    #[TestWith([[]])]
+    #[TestWith([['SECURITY_TOKEN_PROVIDER_REALM_PUBLIC' => '']])]
+    public function testRsaVerificationRequiresTheConfiguredPublicKey(array $settings): void
+    {
+        $facade = $this->facade($settings + ['SECURITY_TOKEN_PROVIDER_REALM_ALGORITHM' => 'RS256']);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('SECURITY_TOKEN_PROVIDER_REALM_PUBLIC');
+        $facade->decodeToken('unused', 'realm');
+    }
+
     public function testRejectsExpiredTokens(): void
     {
         $facade = $this->facade(['SECURITY_TOKEN_PROVIDER_DEFAULT_SECRET' => bin2hex(random_bytes(32))]);
@@ -66,10 +79,13 @@ final class SecurityPluginTest extends TestCase
         $facade->decodeToken($token->getSource());
     }
 
-    public function testRequiresAnExplicitSigningKey(): void
+    #[TestWith([[]])]
+    #[TestWith([['SECURITY_TOKEN_PROVIDER_DEFAULT_SECRET' => '']])]
+    public function testRequiresAnExplicitSigningKey(array $settings): void
     {
-        $facade = $this->facade([]);
+        $facade = $this->facade($settings);
         $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('SECURITY_TOKEN_PROVIDER_DEFAULT_SECRET');
         $facade->generateToken(['sub' => 'account-42']);
     }
 
