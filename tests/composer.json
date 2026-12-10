@@ -1,7 +1,7 @@
 {
     "name": "micro/security-test-application",
     "type": "project",
-    "description": "Тестовое приложение Security на Micro 1.7",
+    "description": "Micro 1.7 application for testing the Security facade",
     "license": "MIT",
     "repositories": [
         {

@@ -12,6 +12,7 @@ use Micro\Framework\Kernel\AppModeEnum;
 use Micro\Framework\Kernel\Configuration\DefaultApplicationConfiguration;
 use Micro\Framework\Kernel\Configuration\Exception\InvalidConfigurationException;
 use Micro\Framework\Kernel\Kernel;
+use Micro\Plugin\Security\Configuration\Provider\ProviderConfiguration;
 use Micro\Plugin\Security\Facade\SecurityFacadeInterface;
 use Micro\Plugin\Security\SecurityBootstrap;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -62,6 +63,7 @@ final class SecurityPluginTest extends TestCase
 
     #[TestWith([[]])]
     #[TestWith([['SECURITY_TOKEN_PROVIDER_REALM_PUBLIC' => '']])]
+    #[TestWith([['SECURITY_TOKEN_PROVIDER_REALM_PUBLIC' => ['invalid']]])]
     public function testRsaVerificationRequiresTheConfiguredPublicKey(array $settings): void
     {
         $facade = $this->facade($settings + ['SECURITY_TOKEN_PROVIDER_REALM_ALGORITHM' => 'RS256']);
@@ -81,6 +83,7 @@ final class SecurityPluginTest extends TestCase
 
     #[TestWith([[]])]
     #[TestWith([['SECURITY_TOKEN_PROVIDER_DEFAULT_SECRET' => '']])]
+    #[TestWith([['SECURITY_TOKEN_PROVIDER_DEFAULT_SECRET' => 12345]])]
     public function testRequiresAnExplicitSigningKey(array $settings): void
     {
         $facade = $this->facade($settings);
@@ -100,18 +103,61 @@ final class SecurityPluginTest extends TestCase
     {
         $path = sys_get_temp_dir() . '/missing-' . bin2hex(random_bytes(16));
         $facade = $this->facade(['SECURITY_TOKEN_PROVIDER_DEFAULT_SECRET' => 'file://' . $path]);
-        $this->expectException(\UnexpectedValueException::class);
+        $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('key file');
         $facade->generateToken(['sub' => 'account-42']);
+    }
+
+    public function testReportsAnEmptyKeyFile(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'empty-jwt-key-');
+        try {
+            $facade = $this->facade(['SECURITY_TOKEN_PROVIDER_DEFAULT_SECRET' => 'file://' . $file]);
+            $this->expectException(InvalidConfigurationException::class);
+            $facade->generateToken(['sub' => 'account-42']);
+        } finally {
+            unlink($file);
+        }
     }
 
     public function testRequiresAnAsymmetricAlgorithmForAPemKey(): void
     {
         $pair = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
         $facade = $this->facade(['SECURITY_TOKEN_PROVIDER_DEFAULT_PUBLIC' => openssl_pkey_get_details($pair)['key']]);
-        $this->expectException(\UnexpectedValueException::class);
+        $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('asymmetric signing algorithm');
         $facade->decodeToken('unused');
+    }
+
+    public function testReportsAnUnsupportedConfiguredAlgorithm(): void
+    {
+        $facade = $this->facade(['SECURITY_TOKEN_PROVIDER_REALM_ALGORITHM' => 'unknown']);
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('SECURITY_TOKEN_PROVIDER_REALM_ALGORITHM');
+        $facade->decodeToken('unused', 'realm');
+    }
+
+    public function testReportsAnIncorrectPassphraseForTheSigningKey(): void
+    {
+        $pair = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
+        self::assertTrue(openssl_pkey_export($pair, $pem, 'key-passphrase'));
+        $facade = $this->facade([
+            'SECURITY_TOKEN_PROVIDER_REALM_ALGORITHM' => 'RS256',
+            'SECURITY_TOKEN_PROVIDER_REALM_SECRET' => $pem,
+            'SECURITY_TOKEN_PROVIDER_REALM_PASSPHRASE' => 'incorrect',
+        ]);
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('passphrase');
+        $facade->generateToken(['sub' => 'realm-user'], 'realm');
+    }
+
+    public function testReportsAnInvalidConfiguredLifetime(): void
+    {
+        $settings = new DefaultApplicationConfiguration(['SECURITY_TOKEN_PROVIDER_REALM_LIFETIME' => 'tomorrow']);
+        $provider = new ProviderConfiguration($settings, 'realm');
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('SECURITY_TOKEN_PROVIDER_REALM_LIFETIME');
+        $provider->getLifetimeDefault();
     }
 
     private function facade(array $settings): SecurityFacadeInterface

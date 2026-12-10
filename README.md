@@ -1,8 +1,8 @@
 # Micro Security
 
-## Подключение к Micro 1.7
+## Registering Security on Micro 1.7
 
-Приложение устанавливает `micro/kernel:1.7.0`, `micro/kernel-boot-configuration:^1.6` и `micro/kernel-boot-dependency:^1.6`. Security использует контейнер этого ядра. Вызовите `SecurityBootstrap::register()` один раз до `run()`, пока в контейнер можно добавить фасад. Этот вызов загружает и настраивает `SecurityPlugin`.
+Install `micro/kernel:1.7.0`, `micro/kernel-boot-configuration:^1.6`, and `micro/kernel-boot-dependency:^1.6` in the application. Call `SecurityBootstrap::register()` once before `run()` to configure the plugin and register its facade in the kernel's container.
 
 ```php
 use Micro\Framework\Kernel\AppModeEnum;
@@ -23,17 +23,19 @@ $kernel->run();
 $security = $kernel->container()->get(SecurityFacadeInterface::class);
 $jwt = $security->generateToken(['sub' => 'account-42', 'exp' => time() + 300])->getSource();
 $claims = $security->decodeToken($jwt)->getParameters();
-// $realmJwt — подписанный токен, полученный от realm.
+// $realmJwt is a signed token received from the realm.
 $realmClaims = $security->decodeToken($realmJwt, 'realm')->getParameters();
 ```
 
-Подготовьте доступный для записи каталог `var/proxy` для файла прокси ядра. Для `APP_JWT_SECRET` сохраните один случайно сгенерированный секрет в хранилище приложения. Для HS256 с JWT 7.x требуется минимум 32 байта. Для RS256 используйте пару RSA от 2048 бит. `PUBLIC` задаёт ключ проверки, `SECRET` — закрытый ключ для выпуска токена, `PASSPHRASE` — пароль зашифрованного закрытого ключа. Приложению, которое только читает токены realm, достаточно открытого ключа.
+Give the kernel write access to `var/proxy`. Generate a random `APP_JWT_SECRET` once and store it in the application's secret store. HS256 uses one shared secret and JWT 7.x requires at least 32 bytes.
 
-Истечение срока действия и неверная подпись прерывают `decodeToken()` с `ExpiredException` и `SignatureInvalidException` из `Firebase\JWT` соответственно.
+For RS256, use an RSA key pair of at least 2048 bits. The signer reads the private key from `SECRET` and the optional password from `PASSPHRASE`. The verifier reads the public key from `PUBLIC`. An application that only verifies tokens issued by a realm needs only the realm's public key.
 
-## Проверка
+A missing required key raises Micro's `InvalidConfigurationException` with the setting name. When `decodeToken()` rejects an expired token or an invalid signature, it propagates `Firebase\JWT\ExpiredException` or `Firebase\JWT\SignatureInvalidException`, respectively.
 
-Тестовое приложение закрепляет ядро 1.7.0 и JWT 7.x. Выполните команды из корня репозитория на PHP 8.4.
+## Testing
+
+The test application requires Micro 1.7.0 and JWT 7.x. Run these commands from the repository root on PHP 8.4.
 
 ```sh
 composer validate --strict

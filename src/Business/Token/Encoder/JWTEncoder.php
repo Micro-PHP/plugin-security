@@ -3,6 +3,7 @@
 namespace Micro\Plugin\Security\Business\Token\Encoder;
 
 use Firebase\JWT\JWT;
+use Micro\Framework\Kernel\Configuration\Exception\InvalidConfigurationException;
 
 class JWTEncoder implements EncoderInterface
 {
@@ -25,11 +26,14 @@ class JWTEncoder implements EncoderInterface
     public function encode(array $tokenData): string
     {
         $privateKey = $this->privateKey;
-        if($this->passphrase) {
+        if ($this->passphrase !== null && $this->passphrase !== '') {
             $privateKey = openssl_pkey_get_private(
                 $this->privateKey,
                 $this->passphrase
             );
+            if ($privateKey === false) {
+                throw new InvalidConfigurationException('Unable to open the private signing key with the configured passphrase.');
+            }
         }
 
         return JWT::encode($tokenData, $privateKey, $this->encryptAlgorithm);

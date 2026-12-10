@@ -3,6 +3,7 @@
 namespace Micro\Plugin\Security\Business\Token\Decoder;
 
 use DomainException;
+use InvalidArgumentException;
 use UnexpectedValueException;
 use Firebase\JWT\BeforeValidException;
 use Firebase\JWT\ExpiredException;
